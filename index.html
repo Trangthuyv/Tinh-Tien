@@ -251,7 +251,8 @@
 
 <!-- Form thêm / sửa -->
 <div class="overlay" id="overlay"></div>
-<form class="sheet" id="sheet" autocomplete="off">
+<!-- Dùng div thay vì form để Chrome không hiện thanh gợi ý mật khẩu / thẻ thanh toán / địa chỉ trên bàn phím -->
+<div class="sheet" id="sheet" role="dialog">
   <div class="handle"></div>
   <div class="sheet-head">
     <strong id="sheet-title">Thêm giao dịch</strong>
@@ -262,7 +263,7 @@
     <button type="button" data-type="income">Khoản thu</button>
   </div>
   <div class="amount-wrap">
-    <input id="f-amount" inputmode="numeric" placeholder="0">
+    <input id="f-amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
     <span class="cur">đ</span>
   </div>
   <div class="quick" id="amount-quick">
@@ -275,10 +276,10 @@
   <p class="field-label">Danh mục</p>
   <div class="chips" id="f-cats"></div>
   <p class="field-label">Ghi chú</p>
-  <input class="input" id="f-note" placeholder="VD: Cà phê sáng">
+  <input class="input" id="f-note" type="text" placeholder="VD: Cà phê sáng" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
   <p class="field-label">Ngày</p>
   <div class="date-row">
-    <input class="input" id="f-date" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off">
+    <input class="input" id="f-date" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
     <label class="cal-btn" aria-label="Chọn trên lịch"><span class="cal-ico"><b class="today-num"></b></span><input type="date" id="f-date-pick" tabindex="-1"></label>
   </div>
   <div class="quick" id="date-quick">
@@ -288,9 +289,9 @@
   <div class="actions">
     <button type="button" class="del" id="f-delete" hidden>Xóa</button>
     <button type="button" class="save-next" id="f-save-next">Lưu & thêm tiếp</button>
-    <button type="submit" class="save" id="f-save">Lưu</button>
+    <button type="button" class="save" id="f-save">Lưu</button>
   </div>
-</form>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -676,7 +677,11 @@ $('fab').onclick = () => openSheet(null);
 $('overlay').onclick = closeSheet;
 $('f-close').onclick = closeSheet;
 
-$('sheet').addEventListener('submit', (e) => { e.preventDefault(); saveForm(false); });
+$('f-save').onclick = () => saveForm(false);
+// Bấm Enter trong ô nhập thì lưu như nút Lưu
+$('sheet').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); saveForm(false); }
+});
 $('f-save-next').onclick = () => saveForm(true);
 
 // keepOpen = true: lưu xong giữ form mở để nhập khoản tiếp theo (giữ loại, danh mục, ngày)
