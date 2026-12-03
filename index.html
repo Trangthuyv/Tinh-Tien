@@ -64,8 +64,11 @@
   .out-text { color: var(--expense); }
 
   /* Danh sách giao dịch */
-  .tx { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--border); width: 100%; text-align: left; }
-  .tx:last-child { border-bottom: 0; }
+  /* Mỗi dòng: nút Xóa nằm dưới, vuốt dòng sang trái để lộ ra */
+  .tx-row { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); }
+  .tx-row:last-of-type { border-bottom: 0; }
+  .tx-del { position: absolute; top: 0; right: 0; bottom: 0; width: 88px; background: var(--expense); color: #fff; font-weight: 600; }
+  .tx { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 12px 2px; width: 100%; text-align: left; background: var(--card); transition: transform .2s ease; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .tx .icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem; flex-shrink: 0; }
   .tx .icon.in { background: var(--income-soft); }
   .tx .icon.out { background: var(--expense-soft); }
@@ -88,7 +91,16 @@
   .today-btn { padding: 12px 16px; border-radius: 12px; background: var(--primary); color: var(--on-primary); font-weight: 600; }
 
   /* Tháng */
-  .bar-item { margin-bottom: 10px; }
+  .bar-item { display: block; width: 100%; text-align: left; padding: 0; margin-bottom: 10px; }
+  .bar-item .chev-s { display: inline-block; color: var(--muted); font-weight: 400; margin-left: 2px; transition: transform .2s; }
+  .bar-item.open .chev-s { transform: rotate(90deg); }
+  .cat-detail { margin: -4px 0 12px; padding: 2px 10px; background: var(--bg); border-radius: 10px; }
+  .cat-tx { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: .85rem; text-align: left; }
+  .cat-tx:last-child { border-bottom: 0; }
+  .cat-tx .d { flex: 0 0 64px; font-weight: 600; }
+  .cat-tx .wd { color: var(--muted); font-size: .75rem; font-weight: 400; }
+  .cat-tx .n { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat-tx b { white-space: nowrap; }
   .bar-item .top { display: flex; justify-content: space-between; font-size: .9rem; gap: 8px; }
   .bar-item .pct { color: var(--muted); font-size: .8rem; }
   .bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 4px; }
@@ -144,12 +156,30 @@
   .amount-wrap:focus-within { border-color: var(--primary); }
   #f-amount { flex: 1; border: 0; background: none; font-size: 2rem; font-weight: 700; padding: 6px 0; outline: none; min-width: 0; }
   .amount-wrap .cur { font-size: 1.3rem; color: var(--muted); }
+  .amt-clear { flex: 0 0 auto; width: 34px; height: 34px; margin-left: 10px; border-radius: 50%; background: var(--border); color: var(--muted); font-size: .9rem; display: grid; place-items: center; }
+  .amt-clear[hidden] { display: none; }
+  .amt-clear:active { background: var(--muted); color: var(--card); }
   .quick { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
   .quick button { padding: 6px 12px; border-radius: 20px; background: var(--bg); border: 1px solid var(--border); font-size: .85rem; }
   .field-label { font-size: .8rem; color: var(--muted); margin: 0 0 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   .chips button { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--card); font-size: .9rem; }
   .chips button.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .chips button.add-cat { border-style: dashed; color: var(--primary); }
+  .my-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .my-cats span { display: inline-flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; border-radius: 20px; border: 1px solid var(--border); font-size: .9rem; }
+  /* Hộp thêm / sửa danh mục: đặt phía trên để bàn phím không che */
+  .cat-dialog { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 13; width: min(calc(100vw - 24px), 440px); margin: 0 auto; max-height: calc(100vh - 24px); overflow-y: auto; background: var(--card); border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transform: translateY(-10px); transition: opacity .15s, transform .15s; }
+  .cat-dialog.show { opacity: 1; pointer-events: auto; transform: none; }
+  .cd-name-row { display: flex; gap: 8px; }
+  .cd-preview { flex: 0 0 46px; width: 46px; height: 46px; padding: 0; border: 1px solid var(--primary); border-radius: 10px; background: var(--primary-soft); text-align: center; font-size: 1.5rem; caret-color: transparent; outline: none; cursor: pointer; }
+  .cd-preview:focus { box-shadow: 0 0 0 2px var(--primary); }
+  .cd-name-row .input { flex: 1; }
+  .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .icon-grid button { height: 42px; border-radius: 10px; font-size: 1.35rem; border: 1px solid var(--border); background: var(--bg); }
+  .icon-grid button.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+  .my-cats .cat-edit { padding: 2px 0; font-size: .9rem; }
+  .my-cats [data-del-cat] { width: 26px; height: 26px; border-radius: 50%; color: var(--expense); background: var(--expense-soft); font-size: .8rem; }
   .input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); margin-bottom: 14px; outline: none; }
   .input:focus { border-color: var(--primary); }
   .input.invalid { border-color: var(--expense); background: var(--expense-soft); }
@@ -218,6 +248,11 @@
       <div class="bar storage-bar"><div id="storage-bar"></div></div>
       <div class="storage-info" id="storage-info"></div>
     </details>
+    <details class="card fold">
+      <summary><h3>🏷️ Danh mục tự thêm</h3><span class="chev">›</span></summary>
+      <div id="my-cats"></div>
+      <p class="hint">Thêm danh mục mới bằng nút <b>➕ Thêm</b> trong form nhập giao dịch. Bấm vào tên danh mục để sửa tên hoặc đổi biểu tượng. Xóa danh mục không làm mất các giao dịch đã nhập.</p>
+    </details>
     <details class="card fold" id="fold-clear">
       <summary><h3>🗑️ Xóa dữ liệu</h3><span class="chev">›</span></summary>
       <p class="field-label" style="margin-top:12px">Chọn ngày cần xóa</p>
@@ -265,18 +300,18 @@
   <div class="amount-wrap">
     <input id="f-amount" type="text" inputmode="numeric" placeholder="0" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
     <span class="cur">đ</span>
+    <button type="button" class="amt-clear" id="f-amount-clear" aria-label="Xóa số tiền" hidden>✕</button>
   </div>
   <div class="quick" id="amount-quick">
     <button type="button" data-add="000">.000</button>
     <button type="button" data-plus="10000">+10k</button>
     <button type="button" data-plus="50000">+50k</button>
     <button type="button" data-plus="100000">+100k</button>
-    <button type="button" data-clear>Xóa số</button>
   </div>
   <p class="field-label">Danh mục</p>
   <div class="chips" id="f-cats"></div>
   <p class="field-label">Ghi chú</p>
-  <input class="input" id="f-note" type="text" placeholder="VD: Cà phê sáng" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
+  <input class="input" id="f-note" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
   <p class="field-label">Ngày</p>
   <div class="date-row">
     <input class="input" id="f-date" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
@@ -291,6 +326,24 @@
     <button type="button" class="save-next" id="f-save-next">Lưu & thêm tiếp</button>
     <button type="button" class="save" id="f-save">Lưu</button>
   </div>
+</div>
+
+<!-- Hộp thêm / sửa danh mục -->
+<div class="overlay" id="cat-overlay" style="z-index:12"></div>
+<div class="cat-dialog" id="cat-dialog" role="dialog">
+  <div class="sheet-head">
+    <strong id="cd-title">Thêm danh mục</strong>
+    <button type="button" class="close-btn" id="cd-cancel" aria-label="Đóng">✕</button>
+  </div>
+  <p class="field-label">Tên danh mục</p>
+  <div class="cd-name-row">
+    <!-- Bấm vào ô biểu tượng để chọn emoji bất kỳ trên bàn phím -->
+    <input class="cd-preview" id="cd-preview" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" aria-label="Biểu tượng (bấm để đổi)">
+    <input class="input" id="cd-name" type="text" maxlength="30" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
+  </div>
+  <p class="field-label">Chọn biểu tượng</p>
+  <div class="icon-grid" id="cd-icons"></div>
+  <div class="actions"><button type="button" class="save" id="cd-save">Lưu</button></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -316,7 +369,14 @@ let showAllDays = false, daysMonth = null, showAllCats = { expense: false, incom
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('vi-VN') + ' đ';
 const parseAmount = (s) => parseInt(String(s).replace(/\D/g, ''), 10) || 0;
-const iconOf = (type, cat) => (CATS[type].find((c) => c[0] === cat) || [, type === 'income' ? '💰' : '📦'])[1];
+// Danh mục người dùng tự thêm: { expense: [[tên, icon]], income: [...] }
+const CAT_KEY = 'tinh_tien_cats_v1';
+let customCats = { expense: [], income: [] };
+try { customCats = { ...customCats, ...JSON.parse(localStorage.getItem(CAT_KEY)) }; } catch {}
+const saveCats = () => { try { localStorage.setItem(CAT_KEY, JSON.stringify(customCats)); } catch { toast('⚠️ Bộ nhớ đầy, chưa lưu được danh mục'); } };
+// Danh mục có sẵn trước, danh mục tự thêm nối tiếp phía sau
+const allCats = (type) => [...CATS[type], ...customCats[type]];
+const iconOf = (type, cat) => (allCats(type).find((c) => c[0] === cat) || [, type === 'income' ? '💰' : '📦'])[1];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => toDateStr(new Date());
@@ -407,16 +467,37 @@ function renderDay() {
   $('btn-today').hidden = curDate === today();
   $('day-list-title').textContent = `Tất cả giao dịch (${list.length})`;
   $('day-summary').innerHTML = summaryHtml(totals(list));
+  openRow = null;
   $('day-list').innerHTML = list.length
     ? list.map((t) => {
         const cls = t.type === 'income' ? 'in' : 'out';
-        return `<button class="tx" data-id="${t.id}">
-          <div class="icon ${cls}">${iconOf(t.type, t.category)}</div>
-          <div class="info"><div class="cat">${esc(t.category)}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
-          <div class="amt ${cls}-text">${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}</div>
-        </button>`;
+        return `<div class="tx-row" data-id="${t.id}">
+          <button class="tx-del" tabindex="-1">🗑️ Xóa</button>
+          <button class="tx">
+            <div class="icon ${cls}">${iconOf(t.type, t.category)}</div>
+            <div class="info"><div class="cat">${esc(t.category)}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
+            <div class="amt ${cls}-text">${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}</div>
+          </button>
+        </div>`;
       }).join('')
     : `<div class="empty">Chưa có giao dịch nào.<br>Bấm <b>+</b> để thêm.</div>`;
+}
+
+// Danh mục đang mở xem chi tiết ở màn hình Tháng, dạng "expense|Ăn uống"
+let openCat = null;
+
+// Các giao dịch của 1 danh mục trong tháng, mới nhất trước. Bấm vào để sửa
+function catDetail(list, type, cat) {
+  const items = list.filter((t) => t.type === type && t.category === cat)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  return `<div class="cat-detail">${items.map((t) => {
+    const d = new Date(t.date + 'T00:00:00');
+    return `<button type="button" class="cat-tx" data-tx="${t.id}">
+      <span class="d">${d.getDate()}/${d.getMonth() + 1} <span class="wd">${WEEKDAYS_SHORT[d.getDay()]}</span></span>
+      <span class="n">${t.note ? esc(t.note) : '<i>Không ghi chú</i>'}</span>
+      <b class="${type === 'income' ? 'in' : 'out'}-text">${type === 'income' ? '+' : '-'}${fmt(t.amount)}</b>
+    </button>`;
+  }).join('')}</div>`;
 }
 
 function catBars(list, type) {
@@ -431,10 +512,12 @@ function catBars(list, type) {
   return shown.map(([cat, amt], i) => {
     const pct = Math.round((amt / sum) * 100);
     const color = type === 'income' ? 'var(--income)' : BAR_COLORS[i % BAR_COLORS.length];
-    return `<div class="bar-item">
-      <div class="top"><span>${iconOf(type, cat)} ${esc(cat)} <span class="pct">${pct}%</span></span><b>${fmt(amt)}</b></div>
+    const isOpen = openCat === `${type}|${cat}`;
+    const count = list.filter((t) => t.type === type && t.category === cat).length;
+    return `<button type="button" class="bar-item${isOpen ? ' open' : ''}" data-open-cat="${type}" data-cat="${esc(cat)}">
+      <div class="top"><span>${iconOf(type, cat)} ${esc(cat)} <span class="pct">${pct}% · ${count} khoản</span></span><b>${fmt(amt)} <span class="chev-s">›</span></b></div>
       <div class="bar"><div style="width:${(amt / entries[0][1]) * 100}%;background:${color}"></div></div>
-    </div>`;
+    </button>` + (isOpen ? catDetail(list, type, cat) : '');
   }).join('') +
   (more > 0
     ? `<button class="more-btn" data-toggle-cat="${type}">${showAllCats[type] ? 'Thu gọn ▲' : `Xem thêm ${more} danh mục ▼`}</button>`
@@ -446,7 +529,7 @@ function renderMonth() {
   $('title-main').textContent = `Tháng ${+m}/${y}`;
   $('title-sub').textContent = 'Tổng kết tháng';
   // Sang tháng khác thì các danh sách tự thu gọn lại
-  if (curMonth !== daysMonth) { daysMonth = curMonth; showAllDays = false; showAllCats = { expense: false, income: false }; }
+  if (curMonth !== daysMonth) { daysMonth = curMonth; showAllDays = false; showAllCats = { expense: false, income: false }; openCat = null; }
 
   const list = txs.filter((t) => t.date.startsWith(curMonth));
   const prevMonth = toDateStr(new Date(+y, +m - 2, 1)).slice(0, 7);
@@ -482,7 +565,54 @@ function renderMonth() {
     : `<div class="empty">Chưa có giao dịch trong tháng này</div>`;
 
   renderStorage();
+  renderMyCats();
 }
+
+// Sửa tên / biểu tượng. Các giao dịch đang dùng tên cũ cũng được đổi sang tên mới
+// Trả về tên mới nếu sửa thành công, null nếu hủy / lỗi
+// Sửa xong thì gọi done(tên mới)
+function editCategory(type, i, done) {
+  if (!customCats[type][i]) return;
+  const [oldName, oldIcon] = customCats[type][i];
+  openCatDialog('Sửa danh mục', oldName, oldIcon, (name, icon) => {
+    if (name === oldName && icon === oldIcon) return true;
+    if (allCats(type).some((c) => c[0] !== oldName && c[0].toLowerCase() === name.toLowerCase())) { toast('Tên này đã có danh mục khác dùng'); return false; }
+    const used = txs.filter((t) => t.type === type && t.category === oldName);
+    if (name !== oldName && used.length) {
+      used.forEach((t) => (t.category = name));
+      if (!save()) return false;
+      // Đang sửa giao dịch thì cập nhật luôn đối tượng đang sửa
+      if (editing) editing = txs.find((t) => t.id === editing.id) || editing;
+    }
+    customCats[type][i] = [name, icon];
+    saveCats();
+    render();
+    toast(used.length && name !== oldName ? `Đã sửa danh mục và ${used.length} giao dịch` : 'Đã sửa danh mục');
+    if (done) done(name);
+    return true;
+  });
+}
+
+function renderMyCats() {
+  const group = (type, label) => customCats[type].length
+    ? `<p class="field-label" style="margin-top:12px">${label}</p><div class="my-cats" style="margin-top:0">${customCats[type].map(([name, ic], i) =>
+        `<span><button type="button" class="cat-edit" data-edit-cat="${type}" data-i="${i}" aria-label="Sửa ${esc(name)}">${ic} ${esc(name)} ✏️</button><button type="button" data-del-cat="${type}" data-i="${i}" aria-label="Xóa ${esc(name)}">✕</button></span>`).join('')}</div>`
+    : '';
+  const html = group('expense', 'Khoản chi') + group('income', 'Khoản thu');
+  $('my-cats').innerHTML = html || `<p class="hint" style="margin-top:12px">Chưa có danh mục nào.</p>`;
+}
+$('my-cats').addEventListener('click', (e) => {
+  const ed = e.target.closest('[data-edit-cat]');
+  if (ed) { editCategory(ed.dataset.editCat, +ed.dataset.i); return; }
+  const b = e.target.closest('[data-del-cat]');
+  if (!b) return;
+  const type = b.dataset.delCat, [name] = customCats[type][+b.dataset.i];
+  if (!confirm(`Xóa danh mục "${name}"?\nCác giao dịch đã nhập vẫn giữ nguyên.`)) return;
+  customCats[type].splice(+b.dataset.i, 1);
+  saveCats();
+  renderMyCats();
+  toast('Đã xóa danh mục');
+});
 
 // ---------- Bộ nhớ ----------
 // Trình duyệt cho mỗi trang lưu khoảng 5 triệu ký tự trong localStorage
@@ -550,11 +680,75 @@ document.querySelectorAll('.tabbar button[data-tab]').forEach((b) => b.onclick =
   render();
 });
 
+// ---------- Vuốt sang trái để xóa ----------
+const SWIPE_W = 88; // bằng độ rộng nút Xóa
+let openRow = null, swipe = null, justSwiped = false;
+const slide = (row, x) => { row.querySelector('.tx').style.transform = x ? `translateX(${x}px)` : ''; };
+function closeRow() { if (openRow) { slide(openRow, 0); openRow = null; } }
+
+$('day-list').addEventListener('pointerdown', (e) => {
+  const tx = e.target.closest('.tx');
+  if (!tx) return;
+  const row = tx.parentElement;
+  swipe = { row, tx, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: row === openRow ? -SWIPE_W : 0, x: 0, active: false };
+});
+$('day-list').addEventListener('pointermove', (e) => {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+  if (!swipe.active) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; } // đang cuộn dọc
+    if (Math.abs(dx) < 10) return;
+    swipe.active = true;
+    if (openRow && openRow !== swipe.row) closeRow();
+    swipe.tx.style.transition = 'none';
+    try { swipe.tx.setPointerCapture(e.pointerId); } catch {}
+  }
+  swipe.x = Math.min(0, Math.max(-SWIPE_W * 1.3, swipe.base + dx));
+  slide(swipe.row, swipe.x);
+});
+const endSwipe = () => {
+  if (!swipe) return;
+  if (swipe.active) {
+    swipe.tx.style.transition = '';
+    const open = swipe.x < -SWIPE_W / 2;
+    slide(swipe.row, open ? -SWIPE_W : 0);
+    openRow = open ? swipe.row : null;
+    justSwiped = true; // chặn cú click ngay sau khi vuốt
+    setTimeout(() => (justSwiped = false), 50);
+  }
+  swipe = null;
+};
+$('day-list').addEventListener('pointerup', endSwipe);
+$('day-list').addEventListener('pointercancel', endSwipe);
+// Chạm ra ngoài dòng đang mở thì đóng lại
+document.addEventListener('pointerdown', (e) => { if (openRow && !openRow.contains(e.target)) closeRow(); }, true);
+
 $('day-list').addEventListener('click', (e) => {
+  if (justSwiped) return;
+  const del = e.target.closest('.tx-del');
+  if (del) {
+    const id = del.parentElement.dataset.id;
+    txs = txs.filter((t) => t.id !== id);
+    save();
+    render();
+    toast('Đã xóa');
+    return;
+  }
   const el = e.target.closest('.tx');
-  if (el) openSheet(txs.find((t) => t.id === el.dataset.id));
+  if (!el) return;
+  if (openRow) { closeRow(); return; } // dòng đang mở: chạm để đóng, chưa mở form
+  openSheet(txs.find((t) => t.id === el.parentElement.dataset.id));
 });
 ['month-expense-cats', 'month-income-cats'].forEach((id) => $(id).addEventListener('click', (e) => {
+  const tx = e.target.closest('[data-tx]');
+  if (tx) { openSheet(txs.find((t) => t.id === tx.dataset.tx)); return; }
+  const c = e.target.closest('[data-open-cat]');
+  if (c) {
+    const key = `${c.dataset.openCat}|${c.dataset.cat}`;
+    openCat = openCat === key ? null : key; // bấm lần nữa để đóng
+    renderMonth();
+    return;
+  }
   const b = e.target.closest('[data-toggle-cat]');
   if (!b) return;
   showAllCats[b.dataset.toggleCat] = !showAllCats[b.dataset.toggleCat];
@@ -572,19 +766,124 @@ let formType = 'expense', formCat = null, editing = null;
 function setFormType(type) {
   formType = type;
   document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('active', b.dataset.type === type));
-  if (!CATS[type].some((c) => c[0] === formCat)) formCat = CATS[type][0][0];
-  $('f-cats').innerHTML = CATS[type].map(([name, ic]) =>
-    `<button type="button" data-cat="${name}" class="${name === formCat ? 'active' : ''}">${ic} ${name}</button>`).join('');
+  const cats = allCats(type);
+  // Giao dịch cũ có danh mục đã bị xóa: vẫn hiện để không mất khi sửa
+  if (formCat && !cats.some((c) => c[0] === formCat) && editing && editing.type === type && editing.category === formCat) cats.push([formCat, '🏷️']);
+  if (!cats.some((c) => c[0] === formCat)) formCat = cats[0][0];
+  $('f-cats').innerHTML = cats.map(([name, ic]) =>
+    `<button type="button" data-cat="${esc(name)}" class="${name === formCat ? 'active' : ''}">${ic} ${esc(name)}</button>`).join('') +
+    `<button type="button" class="add-cat" data-add-cat>➕ Thêm</button>` +
+    // Đang chọn danh mục tự thêm thì hiện nút Sửa
+    (customCats[type].some((c) => c[0] === formCat) ? `<button type="button" class="add-cat" data-edit-cur>✏️ Sửa "${esc(formCat)}"</button>` : '');
 }
 document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => setFormType(b.dataset.type));
+
+// ---------- Hộp thêm / sửa danh mục: nhập tên + chọn biểu tượng ----------
+const ICONS = [
+  '🏷️', '🍜', '🍔', '🍕', '☕', '🥤', '🍺', '🛒', '🥬', '🍎',
+  '📲', '🚚', '🧾', '🏬', '🎀', '🛍️',
+  '🛵', '🚗', '⛽', '🚌', '✈️', '🏠', '💡', '💧', '🔥', '📱',
+  '💻', '📶', '👕', '👟', '💄', '💇', '💊', '🏥', '🦷',
+  '🏋️', '⚽', '🎬', '🎮', '🎵', '📚', '🎓', '✏️', '👶', '🧸',
+  '🐶', '🐱', '🎁', '💐', '💒', '🙏', '🧹', '🔧', '🌱', '🏖️',
+  '🎉', '❤️', '💳', '🏦', '📈', '💼', '🏆', '🏪', '🛠️', '🧧',
+  '💰', '💵', '📦', '⭐',
+];
+let cdIcon = ICONS[0], cdOnSave = null;
+
+function renderIconGrid() {
+  // Biểu tượng đang chọn và các biểu tượng tự nhập trước đây được đưa lên đầu bảng
+  const own = [...customCats.expense, ...customCats.income].map((c) => c[1]);
+  const list = [...new Set([cdIcon, ...own].filter((ic) => !ICONS.includes(ic)).concat(ICONS))];
+  $('cd-icons').innerHTML = list.map((ic) =>
+    `<button type="button" data-icon="${ic}" class="${ic === cdIcon ? 'active' : ''}">${ic}</button>`).join('');
+  $('cd-preview').value = cdIcon;
+}
+// onSave(tên, icon) trả về true để đóng hộp, false để giữ lại (khi có lỗi)
+function openCatDialog(title, name, icon, onSave) {
+  $('cd-title').textContent = title;
+  $('cd-name').value = name;
+  $('cd-name').classList.remove('invalid');
+  cdIcon = icon || ICONS[0];
+  cdOnSave = onSave;
+  renderIconGrid();
+  $('cat-overlay').classList.add('show');
+  $('cat-dialog').classList.add('show');
+  $('cat-dialog').scrollTop = 0;
+  if (!name) setTimeout(() => $('cd-name').focus(), 150);
+}
+function closeCatDialog() {
+  $('cat-overlay').classList.remove('show');
+  $('cat-dialog').classList.remove('show');
+  cdOnSave = null;
+  if ($('cat-dialog').contains(document.activeElement)) document.activeElement.blur();
+}
+$('cd-icons').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-icon]');
+  if (!b) return;
+  cdIcon = b.dataset.icon;
+  $('cd-icons').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+  $('cd-preview').value = cdIcon;
+});
+// Bấm vào ô biểu tượng: bôi đen để emoji chọn trên bàn phím thay thế luôn
+$('cd-preview').addEventListener('focus', (e) => setTimeout(() => e.target.select(), 0));
+// Lấy emoji cuối cùng vừa nhập làm biểu tượng; nhập chữ thường thì giữ biểu tượng cũ
+$('cd-preview').addEventListener('input', (e) => {
+  const v = e.target.value.trim();
+  if (!v) return; // đang xóa: chờ nhập emoji mới
+  const parts = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(v)].map((s) => s.segment) : Array.from(v);
+  const ic = parts.reverse().find((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));
+  if (!ic) { e.target.value = cdIcon; toast('Chỉ nhập được emoji (biểu tượng)'); return; }
+  cdIcon = ic;
+  renderIconGrid();
+  e.target.select();
+});
+// Rời ô mà để trống thì hiện lại biểu tượng đang chọn
+$('cd-preview').addEventListener('blur', (e) => { e.target.value = cdIcon; });
+
+function submitCatDialog() {
+  const name = $('cd-name').value.trim().replace(/\s+/g, ' ');
+  if (!name) { $('cd-name').classList.add('invalid'); toast('Vui lòng nhập tên danh mục'); $('cd-name').focus(); return; }
+  if (cdOnSave && cdOnSave(name, cdIcon) !== false) closeCatDialog();
+}
+$('cd-save').onclick = submitCatDialog;
+$('cd-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitCatDialog(); } });
+$('cd-name').addEventListener('input', () => $('cd-name').classList.remove('invalid'));
+$('cd-cancel').onclick = closeCatDialog;
+$('cat-overlay').onclick = closeCatDialog;
+
+// Thêm xong thì gọi done(tên mới)
+function addCategory(type, done) {
+  openCatDialog(`Thêm danh mục ${type === 'income' ? 'thu' : 'chi'}`, '', ICONS[0], (name, icon) => {
+    if (allCats(type).some((c) => c[0].toLowerCase() === name.toLowerCase())) { toast('Danh mục này đã có'); return false; }
+    customCats[type].push([name, icon]);
+    saveCats();
+    toast(`Đã thêm danh mục ${icon} ${name}`);
+    if (done) done(name);
+    return true;
+  });
+}
+
 $('f-cats').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  const pick = (name) => { formCat = name; setFormType(formType); };
+  if (b.hasAttribute('data-add-cat')) { addCategory(formType, pick); return; }
+  if (b.hasAttribute('data-edit-cur')) {
+    editCategory(formType, customCats[formType].findIndex((c) => c[0] === formCat), pick);
+    return;
+  }
   formCat = b.dataset.cat;
-  $('f-cats').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+  setFormType(formType); // vẽ lại để hiện / ẩn nút Sửa
 });
 
-const setAmount = (n) => { $('f-amount').value = n ? n.toLocaleString('vi-VN') : ''; };
+const setAmount = (n) => {
+  $('f-amount').value = n ? n.toLocaleString('vi-VN') : '';
+  $('f-amount-clear').hidden = !n; // nút ✕ chỉ hiện khi có số
+};
+// Bấm ✕ xóa hết số tiền, giữ bàn phím để gõ lại ngay
+$('f-amount-clear').addEventListener('pointerdown', (e) => e.preventDefault()); // không làm mất focus ô số tiền
+$('f-amount-clear').onclick = () => { setAmount(0); $('f-amount').focus(); };
 $('f-amount').addEventListener('input', (e) => setAmount(parseAmount(e.target.value)));
 $('amount-quick').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -672,7 +971,7 @@ function closeSheet() {
   if (history.state && history.state.sheet) history.back(); // popstate sẽ gọi hideSheet
   else hideSheet();
 }
-window.addEventListener('popstate', hideSheet);
+window.addEventListener('popstate', () => { closeCatDialog(); hideSheet(); });
 $('fab').onclick = () => openSheet(null);
 $('overlay').onclick = closeSheet;
 $('f-close').onclick = closeSheet;
@@ -739,7 +1038,7 @@ function download(name, content, mime) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-$('btn-export').onclick = () => download(`tinh-tien-${today()}.json`, JSON.stringify(txs), 'application/json');
+$('btn-export').onclick = () => download(`tinh-tien-${today()}.json`, JSON.stringify({ txs, cats: customCats }), 'application/json');
 $('btn-csv').onclick = () => {
   const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
   const rows = [['Ngày', 'Loại', 'Danh mục', 'Ghi chú', 'Số tiền']];
@@ -754,11 +1053,15 @@ $('import-file').onchange = async (e) => {
   e.target.value = '';
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text());
+    const raw = JSON.parse(await file.text());
+    // File cũ chỉ là mảng giao dịch; file mới có thêm danh mục tự thêm
+    const data = Array.isArray(raw) ? raw : raw && raw.txs;
     if (!Array.isArray(data) || data.some((t) => !t.id || !t.date || typeof t.amount !== 'number')) throw 0;
     if (!confirm(`Khôi phục ${data.length} giao dịch? Dữ liệu hiện tại sẽ được thay thế.`)) return;
     txs = data;
     if (!save()) return;
+    const c = raw.cats;
+    if (c && Array.isArray(c.expense) && Array.isArray(c.income)) { customCats = { expense: c.expense, income: c.income }; saveCats(); }
     render();
     toast('Đã khôi phục');
   } catch { toast('File sao lưu không hợp lệ'); }
