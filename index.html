@@ -176,6 +176,9 @@
   .cd-preview:focus { box-shadow: 0 0 0 2px var(--primary); }
   .cd-name-row .input { flex: 1; }
   .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .icon-grid button { position: relative; }
+  .icon-grid .ic-del { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--expense); color: #fff; font-size: .65rem; line-height: 1; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .icon-grid { padding-top: 6px; }
   .icon-grid button { height: 42px; border-radius: 10px; font-size: 1.35rem; border: 1px solid var(--border); background: var(--bg); }
   .icon-grid button.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
   .my-cats .cat-edit { padding: 2px 0; font-size: .9rem; }
@@ -791,12 +794,22 @@ const ICONS = [
 ];
 let cdIcon = ICONS[0], cdOnSave = null;
 
+// Biểu tượng người dùng tự nhập, lưu riêng để có thể xóa khỏi bảng
+const ICON_KEY = 'tinh_tien_icons_v1';
+let userIcons = null;
+try { userIcons = JSON.parse(localStorage.getItem(ICON_KEY)); } catch {}
+if (!Array.isArray(userIcons)) {
+  // Lần đầu: lấy các biểu tượng tự nhập mà danh mục đang dùng
+  userIcons = [...new Set([...customCats.expense, ...customCats.income].map((c) => c[1]).filter((ic) => !ICONS.includes(ic)))];
+}
+const saveIcons = () => { try { localStorage.setItem(ICON_KEY, JSON.stringify(userIcons)); } catch {} };
+
 function renderIconGrid() {
-  // Biểu tượng đang chọn và các biểu tượng tự nhập trước đây được đưa lên đầu bảng
-  const own = [...customCats.expense, ...customCats.income].map((c) => c[1]);
-  const list = [...new Set([cdIcon, ...own].filter((ic) => !ICONS.includes(ic)).concat(ICONS))];
+  // Biểu tượng đang chọn và các biểu tượng tự nhập được đưa lên đầu bảng; biểu tượng tự nhập có nút ✕ để xóa
+  const list = [...new Set([cdIcon, ...userIcons].filter((ic) => !ICONS.includes(ic)).concat(ICONS))];
   $('cd-icons').innerHTML = list.map((ic) =>
-    `<button type="button" data-icon="${ic}" class="${ic === cdIcon ? 'active' : ''}">${ic}</button>`).join('');
+    `<button type="button" data-icon="${ic}" class="${ic === cdIcon ? 'active' : ''}">${ic}${
+      userIcons.includes(ic) ? `<span class="ic-del" data-del-icon="${ic}" aria-label="Xóa biểu tượng">✕</span>` : ''}</button>`).join('');
   $('cd-preview').value = cdIcon;
 }
 // onSave(tên, icon) trả về true để đóng hộp, false để giữ lại (khi có lỗi)
@@ -819,6 +832,16 @@ function closeCatDialog() {
   if ($('cat-dialog').contains(document.activeElement)) document.activeElement.blur();
 }
 $('cd-icons').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-del-icon]');
+  if (del) {
+    const ic = del.dataset.delIcon;
+    userIcons = userIcons.filter((x) => x !== ic);
+    saveIcons();
+    if (cdIcon === ic) cdIcon = ICONS[0]; // đang chọn biểu tượng vừa xóa thì về biểu tượng mặc định
+    renderIconGrid();
+    toast('Đã xóa biểu tượng khỏi bảng');
+    return;
+  }
   const b = e.target.closest('[data-icon]');
   if (!b) return;
   cdIcon = b.dataset.icon;
@@ -835,6 +858,7 @@ $('cd-preview').addEventListener('input', (e) => {
   const ic = parts.reverse().find((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));
   if (!ic) { e.target.value = cdIcon; toast('Chỉ nhập được emoji (biểu tượng)'); return; }
   cdIcon = ic;
+  if (!ICONS.includes(ic) && !userIcons.includes(ic)) { userIcons.unshift(ic); saveIcons(); }
   renderIconGrid();
   e.target.select();
 });
@@ -1038,7 +1062,7 @@ function download(name, content, mime) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-$('btn-export').onclick = () => download(`tinh-tien-${today()}.json`, JSON.stringify({ txs, cats: customCats }), 'application/json');
+$('btn-export').onclick = () => download(`tinh-tien-${today()}.json`, JSON.stringify({ txs, cats: customCats, icons: userIcons }), 'application/json');
 $('btn-csv').onclick = () => {
   const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
   const rows = [['Ngày', 'Loại', 'Danh mục', 'Ghi chú', 'Số tiền']];
@@ -1062,6 +1086,7 @@ $('import-file').onchange = async (e) => {
     if (!save()) return;
     const c = raw.cats;
     if (c && Array.isArray(c.expense) && Array.isArray(c.income)) { customCats = { expense: c.expense, income: c.income }; saveCats(); }
+    if (Array.isArray(raw.icons)) { userIcons = raw.icons.filter((ic) => typeof ic === 'string'); saveIcons(); }
     render();
     toast('Đã khôi phục');
   } catch { toast('File sao lưu không hợp lệ'); }
