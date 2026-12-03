@@ -1,6 +1,6 @@
 // Lưu sẵn các file của app để mở được khi không có mạng.
 // Mỗi lần sửa app, tăng số phiên bản để điện thoại tải bản mới.
-const CACHE = 'tinh-tien-v12';
+const CACHE = 'tinh-tien-v15';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

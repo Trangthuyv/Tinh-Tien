@@ -166,8 +166,6 @@
   .chips button { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--card); font-size: .9rem; }
   .chips button.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
   .chips button.add-cat { border-style: dashed; color: var(--primary); }
-  .my-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .my-cats span { display: inline-flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; border-radius: 20px; border: 1px solid var(--border); font-size: .9rem; }
   /* Hộp thêm / sửa danh mục: đặt phía trên để bàn phím không che */
   .cat-dialog { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 13; width: min(calc(100vw - 24px), 440px); margin: 0 auto; max-height: calc(100vh - 24px); overflow-y: auto; background: var(--card); border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transform: translateY(-10px); transition: opacity .15s, transform .15s; }
   .cat-dialog.show { opacity: 1; pointer-events: auto; transform: none; }
@@ -181,8 +179,6 @@
   .icon-grid { padding-top: 6px; }
   .icon-grid button { height: 42px; border-radius: 10px; font-size: 1.35rem; border: 1px solid var(--border); background: var(--bg); }
   .icon-grid button.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
-  .my-cats .cat-edit { padding: 2px 0; font-size: .9rem; }
-  .my-cats [data-del-cat] { width: 26px; height: 26px; border-radius: 50%; color: var(--expense); background: var(--expense-soft); font-size: .8rem; }
   .input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); margin-bottom: 14px; outline: none; }
   .input:focus { border-color: var(--primary); }
   .input.invalid { border-color: var(--expense); background: var(--expense-soft); }
@@ -250,11 +246,6 @@
       <div class="storage-top" style="margin-top:12px"><b id="storage-used"></b><span id="storage-pct"></span></div>
       <div class="bar storage-bar"><div id="storage-bar"></div></div>
       <div class="storage-info" id="storage-info"></div>
-    </details>
-    <details class="card fold">
-      <summary><h3>🏷️ Danh mục tự thêm</h3><span class="chev">›</span></summary>
-      <div id="my-cats"></div>
-      <p class="hint">Thêm danh mục mới bằng nút <b>➕ Thêm</b> trong form nhập giao dịch. Bấm vào tên danh mục để sửa tên hoặc đổi biểu tượng. Xóa danh mục không làm mất các giao dịch đã nhập.</p>
     </details>
     <details class="card fold" id="fold-clear">
       <summary><h3>🗑️ Xóa dữ liệu</h3><span class="chev">›</span></summary>
@@ -346,7 +337,10 @@
   </div>
   <p class="field-label">Chọn biểu tượng</p>
   <div class="icon-grid" id="cd-icons"></div>
-  <div class="actions"><button type="button" class="save" id="cd-save">Lưu</button></div>
+  <div class="actions">
+    <button type="button" class="del" id="cd-delete" hidden>Xóa danh mục</button>
+    <button type="button" class="save" id="cd-save">Lưu</button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -497,7 +491,7 @@ function catDetail(list, type, cat) {
     const d = new Date(t.date + 'T00:00:00');
     return `<button type="button" class="cat-tx" data-tx="${t.id}">
       <span class="d">${d.getDate()}/${d.getMonth() + 1} <span class="wd">${WEEKDAYS_SHORT[d.getDay()]}</span></span>
-      <span class="n">${t.note ? esc(t.note) : '<i>Không ghi chú</i>'}</span>
+      <span class="n">${t.note ? esc(t.note) : ''}</span>
       <b class="${type === 'income' ? 'in' : 'out'}-text">${type === 'income' ? '+' : '-'}${fmt(t.amount)}</b>
     </button>`;
   }).join('')}</div>`;
@@ -568,11 +562,19 @@ function renderMonth() {
     : `<div class="empty">Chưa có giao dịch trong tháng này</div>`;
 
   renderStorage();
-  renderMyCats();
 }
 
 // Sửa tên / biểu tượng. Các giao dịch đang dùng tên cũ cũng được đổi sang tên mới
-// Trả về tên mới nếu sửa thành công, null nếu hủy / lỗi
+// Xóa danh mục tự thêm. Các giao dịch đã nhập vẫn giữ tên danh mục cũ
+function deleteCategory(type, i) {
+  if (!customCats[type][i]) return;
+  customCats[type].splice(i, 1);
+  saveCats();
+  render();
+  if ($('sheet').classList.contains('show')) setFormType(formType); // đang mở form thì cập nhật danh sách chip
+  toast('Đã xóa danh mục');
+}
+
 // Sửa xong thì gọi done(tên mới)
 function editCategory(type, i, done) {
   if (!customCats[type][i]) return;
@@ -593,29 +595,8 @@ function editCategory(type, i, done) {
     toast(used.length && name !== oldName ? `Đã sửa danh mục và ${used.length} giao dịch` : 'Đã sửa danh mục');
     if (done) done(name);
     return true;
-  });
+  }, () => deleteCategory(type, i));
 }
-
-function renderMyCats() {
-  const group = (type, label) => customCats[type].length
-    ? `<p class="field-label" style="margin-top:12px">${label}</p><div class="my-cats" style="margin-top:0">${customCats[type].map(([name, ic], i) =>
-        `<span><button type="button" class="cat-edit" data-edit-cat="${type}" data-i="${i}" aria-label="Sửa ${esc(name)}">${ic} ${esc(name)} ✏️</button><button type="button" data-del-cat="${type}" data-i="${i}" aria-label="Xóa ${esc(name)}">✕</button></span>`).join('')}</div>`
-    : '';
-  const html = group('expense', 'Khoản chi') + group('income', 'Khoản thu');
-  $('my-cats').innerHTML = html || `<p class="hint" style="margin-top:12px">Chưa có danh mục nào.</p>`;
-}
-$('my-cats').addEventListener('click', (e) => {
-  const ed = e.target.closest('[data-edit-cat]');
-  if (ed) { editCategory(ed.dataset.editCat, +ed.dataset.i); return; }
-  const b = e.target.closest('[data-del-cat]');
-  if (!b) return;
-  const type = b.dataset.delCat, [name] = customCats[type][+b.dataset.i];
-  if (!confirm(`Xóa danh mục "${name}"?\nCác giao dịch đã nhập vẫn giữ nguyên.`)) return;
-  customCats[type].splice(+b.dataset.i, 1);
-  saveCats();
-  renderMyCats();
-  toast('Đã xóa danh mục');
-});
 
 // ---------- Bộ nhớ ----------
 // Trình duyệt cho mỗi trang lưu khoảng 5 triệu ký tự trong localStorage
@@ -813,8 +794,13 @@ function renderIconGrid() {
   $('cd-preview').value = cdIcon;
 }
 // onSave(tên, icon) trả về true để đóng hộp, false để giữ lại (khi có lỗi)
-function openCatDialog(title, name, icon, onSave) {
+// onDelete (không bắt buộc): có thì hiện nút "Xóa danh mục"
+let cdOnDelete = null;
+function openCatDialog(title, name, icon, onSave, onDelete) {
   $('cd-title').textContent = title;
+  cdOnDelete = onDelete || null;
+  $('cd-delete').hidden = !onDelete;
+  $('cd-delete').textContent = 'Xóa danh mục';
   $('cd-name').value = name;
   $('cd-name').classList.remove('invalid');
   cdIcon = icon || ICONS[0];
@@ -871,6 +857,14 @@ function submitCatDialog() {
   if (cdOnSave && cdOnSave(name, cdIcon) !== false) closeCatDialog();
 }
 $('cd-save').onclick = submitCatDialog;
+// Bấm 2 lần để xác nhận xóa
+$('cd-delete').onclick = () => {
+  const b = $('cd-delete');
+  if (b.textContent !== 'Bấm lần nữa để xóa') { b.textContent = 'Bấm lần nữa để xóa'; return; }
+  const fn = cdOnDelete;
+  closeCatDialog();
+  if (fn) fn();
+};
 $('cd-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitCatDialog(); } });
 $('cd-name').addEventListener('input', () => $('cd-name').classList.remove('invalid'));
 $('cd-cancel').onclick = closeCatDialog;
