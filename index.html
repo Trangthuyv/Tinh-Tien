@@ -166,7 +166,8 @@
   .chips button { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--card); font-size: .9rem; }
   .chips button.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
   .chips button.add-cat { border-style: dashed; color: var(--primary); }
-  /* Hộp thêm / sửa danh mục: đặt phía trên để bàn phím không che */
+  /* Nhấn giữ để sửa: không bôi chọn chữ / hiện menu hệ thống */
+  #f-cats button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }  /* Hộp thêm / sửa danh mục: đặt phía trên để bàn phím không che */
   .cat-dialog { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 13; width: min(calc(100vw - 24px), 440px); margin: 0 auto; max-height: calc(100vh - 24px); overflow-y: auto; background: var(--card); border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transform: translateY(-10px); transition: opacity .15s, transform .15s; }
   .cat-dialog.show { opacity: 1; pointer-events: auto; transform: none; }
   .cd-name-row { display: flex; gap: 8px; }
@@ -182,8 +183,8 @@
   .input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); margin-bottom: 14px; outline: none; }
   .input:focus { border-color: var(--primary); }
   .input.invalid { border-color: var(--expense); background: var(--expense-soft); }
-  .date-row { display: flex; gap: 8px; }
-  .date-row .input { flex: 1; margin-bottom: 8px; letter-spacing: .5px; }
+  .date-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .date-row .input { flex: 1; margin-bottom: 0; letter-spacing: .5px; }
   .cal-btn { position: relative; flex: 0 0 48px; height: 46px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); display: grid; place-items: center; font-size: 1.2rem; cursor: pointer; }
   .cal-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
   .cal-btn input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -310,10 +311,6 @@
   <div class="date-row">
     <input class="input" id="f-date" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
     <label class="cal-btn" aria-label="Chọn trên lịch"><span class="cal-ico"><b class="today-num"></b></span><input type="date" id="f-date-pick" tabindex="-1"></label>
-  </div>
-  <div class="quick" id="date-quick">
-    <button type="button" data-offset="0">Hôm nay</button>
-    <button type="button" data-offset="-1">Hôm qua</button>
   </div>
   <div class="actions">
     <button type="button" class="del" id="f-delete" hidden>Xóa</button>
@@ -756,9 +753,7 @@ function setFormType(type) {
   if (!cats.some((c) => c[0] === formCat)) formCat = cats[0][0];
   $('f-cats').innerHTML = cats.map(([name, ic]) =>
     `<button type="button" data-cat="${esc(name)}" class="${name === formCat ? 'active' : ''}">${ic} ${esc(name)}</button>`).join('') +
-    `<button type="button" class="add-cat" data-add-cat>➕ Thêm</button>` +
-    // Đang chọn danh mục tự thêm thì hiện nút Sửa
-    (customCats[type].some((c) => c[0] === formCat) ? `<button type="button" class="add-cat" data-edit-cur>✏️ Sửa "${esc(formCat)}"</button>` : '');
+    `<button type="button" class="add-cat" data-add-cat>➕ Thêm</button>`;
 }
 document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => setFormType(b.dataset.type));
 
@@ -882,17 +877,40 @@ function addCategory(type, done) {
   });
 }
 
+const pickCat = (name) => { formCat = name; setFormType(formType); };
+
+// Nhấn giữ danh mục tự thêm khoảng 0,5 giây để sửa / xóa
+let lpTimer = null, lpStart = null, lpFired = false;
+const lpCancel = () => { clearTimeout(lpTimer); lpTimer = null; };
+$('f-cats').addEventListener('pointerdown', (e) => {
+  lpFired = false;
+  const b = e.target.closest('button[data-cat]');
+  if (!b) return;
+  const i = customCats[formType].findIndex((c) => c[0] === b.dataset.cat);
+  if (i < 0) return; // danh mục có sẵn không sửa được
+  lpStart = { x: e.clientX, y: e.clientY };
+  lpCancel();
+  lpTimer = setTimeout(() => {
+    lpTimer = null;
+    lpFired = true;
+    if (navigator.vibrate) navigator.vibrate(15);
+    editCategory(formType, i, pickCat);
+  }, 500);
+});
+$('f-cats').addEventListener('pointermove', (e) => {
+  // Kéo ngón tay đi xa (đang cuộn) thì hủy nhấn giữ
+  if (lpTimer && lpStart && Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 10) lpCancel();
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('f-cats').addEventListener(ev, lpCancel));
+$('f-cats').addEventListener('contextmenu', (e) => { if (e.target.closest('button[data-cat]')) e.preventDefault(); });
+
 $('f-cats').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  const pick = (name) => { formCat = name; setFormType(formType); };
-  if (b.hasAttribute('data-add-cat')) { addCategory(formType, pick); return; }
-  if (b.hasAttribute('data-edit-cur')) {
-    editCategory(formType, customCats[formType].findIndex((c) => c[0] === formCat), pick);
-    return;
-  }
+  if (lpFired) { lpFired = false; return; } // vừa nhấn giữ để sửa: bỏ qua cú bấm
+  if (b.hasAttribute('data-add-cat')) { addCategory(formType, pickCat); return; }
   formCat = b.dataset.cat;
-  setFormType(formType); // vẽ lại để hiện / ẩn nút Sửa
+  setFormType(formType);
 });
 
 const setAmount = (n) => {
@@ -951,14 +969,6 @@ $('f-date-pick').addEventListener('click', (e) => {
 $('f-date-pick').addEventListener('change', (e) => {
   if (!e.target.value) return;
   $('f-date').value = isoToVn(e.target.value);
-  $('f-date').classList.remove('invalid');
-});
-$('date-quick').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  const d = new Date();
-  d.setDate(d.getDate() + Number(b.dataset.offset));
-  $('f-date').value = isoToVn(toDateStr(d));
   $('f-date').classList.remove('invalid');
 });
 
